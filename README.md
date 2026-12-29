@@ -2,6 +2,11 @@
 
 A self-contained Three.js 3D browser game built for desktop and tablet play. Guide a golden-striped tiger through a circular jungle clearing, collect glowing medallions and power-ups, leap over or weave past jungle obstacles, and battle rival shadow-tigers across escalating levels.
 
+## Play Online
+
+- **Live Game (GitHub Pages):** [https://janar23.github.io/tiger-jungle-prowl-3d/](https://janar23.github.io/tiger-jungle-prowl-3d/)
+- **Repository:** [https://github.com/janar23/tiger-jungle-prowl-3d](https://github.com/janar23/tiger-jungle-prowl-3d)
+
 ## Quick Start
 
 Serve the directory with any local static server and open `index.html` in a browser:

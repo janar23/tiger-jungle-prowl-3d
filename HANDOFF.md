@@ -32,7 +32,8 @@
   - Verified Start screen -> Enter the Jungle -> keyboard & mouse/touch joystick movement -> Pounce & Fight combat + Level 2 progression -> Pause/Resume -> Restart -> Game Over (`BITTEN BY A RIVAL TIGER`) -> Prowl Again.
 
 ## Current Status & Next Steps
-- **Status:** Working local build committed on branch `main`. No remote configured or pushed yet.
+- **Status:** Published on GitHub (`main` branch) with GitHub Pages enabled from `main` (`/`).
+  - **Repository:** [https://github.com/janar23/tiger-jungle-prowl-3d](https://github.com/janar23/tiger-jungle-prowl-3d)
+  - **Live Game (GitHub Pages):** [https://janar23.github.io/tiger-jungle-prowl-3d/](https://janar23.github.io/tiger-jungle-prowl-3d/)
 - **Next Steps:**
-  - Wait for owner review and go-ahead before creating a GitHub repository or pushing.
   - Optional future polish: bundle Tailwind CSS locally (to remove the CDN dev warning), add an on-screen visual hit flash or HP bar above rival shadow-tigers, and align the start modal copy with the Health + Fight mechanics.
