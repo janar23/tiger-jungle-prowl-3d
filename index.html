@@ -1,0 +1,2189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tiger Jungle Prowl 3D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;600;700&display=swap');
+
+    :root {
+      --bg-jungle: #0c1f17;
+      --accent-amber: #f59e0b;
+      --accent-gold: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-jungle);
+      font-family: 'Inter', sans-serif;
+      color: #fef3c7;
+    }
+
+    .game-title {
+      font-family: 'Cinzel', serif;
+    }
+
+    #game-wrapper {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: radial-gradient(circle at 50% 35%, #193b2b 0%, #0b1c14 75%, #06100b 100%);
+    }
+
+    #canvas-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    .hud-layer {
+      position: relative;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .interactive-btn {
+      pointer-events: auto;
+      background: linear-gradient(145deg, #f59e0b, #b45309);
+      border: 2px solid #fde68a;
+      box-shadow: 0 6px 0 #78350f, 0 10px 20px rgba(0, 0, 0, 0.5);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.15s ease;
+    }
+
+    .interactive-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+      box-shadow: 0 7px 0 #78350f, 0 12px 24px rgba(245, 158, 11, 0.35);
+    }
+
+    .interactive-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 #78350f, 0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .secondary-btn {
+      pointer-events: auto;
+      background: rgba(15, 36, 26, 0.85);
+      border: 1.5px solid rgba(251, 191, 36, 0.45);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);
+      transition: transform 0.12s ease, background-color 0.15s ease;
+    }
+
+    .secondary-btn:hover {
+      background: rgba(24, 56, 40, 0.95);
+      transform: translateY(-1px);
+    }
+
+    .glass-panel {
+      background: rgba(9, 24, 17, 0.84);
+      backdrop-filter: blur(10px);
+      border: 1.5px solid rgba(251, 191, 36, 0.35);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    /* Circular analog joystick with movable inner dot */
+    .joystick-circle {
+      pointer-events: auto;
+      position: relative;
+      flex-shrink: 0;
+      width: 164px;
+      height: 164px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, rgba(26, 63, 45, 0.9), rgba(9, 24, 17, 0.92));
+      border: 2px solid rgba(251, 191, 36, 0.55);
+      box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.65), 0 8px 20px rgba(0, 0, 0, 0.5);
+      touch-action: none;
+    }
+
+    .joystick-dot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 56px;
+      height: 56px;
+      margin-left: -28px;
+      margin-top: -28px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #fde68a, #f59e0b 65%, #b45309 100%);
+      border: 2px solid #fffbeb;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), 0 0 14px rgba(251, 191, 36, 0.45);
+      transform: translate(0px, 0px);
+      transition: transform 0.06s ease-out, box-shadow 0.12s ease;
+      will-change: transform;
+    }
+
+    .joystick-circle.dragging .joystick-dot {
+      transition: none;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.65), 0 0 20px rgba(251, 191, 36, 0.75);
+    }
+  </style>
+</head>
+<body>
+  <div id="game-wrapper">
+    <!-- Fullscreen 3D Canvas Container -->
+    <div id="canvas-container"></div>
+
+    <!-- Top HUD & Status Banners -->
+    <div class="hud-layer w-full flex flex-col">
+    <!-- Top HUD Bar -->
+    <header class="w-full px-3 sm:px-6 pt-3 sm:pt-5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+          <span class="text-xl sm:text-2xl" aria-hidden="true">🐅</span>
+          <div>
+            <div class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-300/80 font-semibold">Medallions</div>
+            <div id="score-display" class="text-lg sm:text-2xl font-bold text-amber-300 leading-tight">0</div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3.5 py-2">
+          <div class="text-[10px] sm:text-xs uppercase tracking-wider text-emerald-300/80 font-semibold">Health</div>
+          <div id="spirit-display" class="text-lg sm:text-2xl font-bold text-emerald-300 leading-tight">250</div>
+          <div class="w-24 sm:w-28 h-2 mt-1 rounded-full bg-emerald-950/90 border border-emerald-400/25 overflow-hidden">
+            <div id="health-bar-fill" class="h-full w-full rounded-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-150"></div>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3.5 py-2">
+          <div class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-300/80 font-semibold">Best</div>
+          <div id="best-display" class="text-lg sm:text-2xl font-bold text-amber-200 leading-tight">0</div>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3.5 py-2">
+          <div class="text-[10px] sm:text-xs uppercase tracking-wider text-amber-300/80 font-semibold">Level</div>
+          <div id="level-display" class="text-lg sm:text-2xl font-bold text-amber-200 leading-tight">1</div>
+        </div>
+
+        <div class="glass-panel rounded-2xl px-3.5 py-2">
+          <div class="text-[10px] sm:text-xs uppercase tracking-wider text-rose-300/80 font-semibold">Rivals Left</div>
+          <div id="rivals-display" class="text-lg sm:text-2xl font-bold text-rose-300 leading-tight">1</div>
+        </div>
+      </div>
+
+      <!-- Top Action Buttons -->
+      <div class="flex items-center gap-2">
+        <button id="btn-sound" type="button" class="secondary-btn rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-amber-200 flex items-center gap-1.5" aria-label="Toggle Sound">
+          <span id="sound-icon">🔊</span>
+          <span class="hidden sm:inline" id="sound-label">Sound On</span>
+        </button>
+        <button id="btn-pause" type="button" class="secondary-btn rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-amber-200" aria-label="Pause Game">
+          ⏸ <span class="hidden sm:inline">Pause</span>
+        </button>
+        <button id="btn-restart-top" type="button" class="secondary-btn rounded-xl px-3 py-2.5 text-xs sm:text-sm font-semibold text-amber-200" aria-label="Restart Game">
+          ↻ <span class="hidden sm:inline">Reset</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Status / Toast Message Banner (replaces alert()) -->
+    <div class="w-full flex justify-center px-4 mt-2">
+      <div id="status-toast" class="hidden glass-panel rounded-full px-4 py-1.5 text-xs sm:text-sm font-semibold text-amber-200 border border-amber-400/50">
+        Prowl carefully! Drag anywhere to orbit camera.
+      </div>
+    </div>
+
+    <!-- Automated Self-Test Result Badge -->
+    <div class="w-full flex justify-center px-4 mt-1.5">
+      <div id="self-test-badge" class="hidden glass-panel rounded-full px-3.5 py-1 text-[11px] sm:text-xs font-semibold text-emerald-300 border border-emerald-400/40">
+        Self-Test: Pending
+      </div>
+    </div>
+    </div>
+
+    <!-- Bottom Controls Bar (Outside Canvas) -->
+    <footer class="hud-layer w-full px-4 sm:px-8 pb-4 sm:pb-6 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <!-- Circular Joystick Controller with Movable Dot -->
+      <div class="flex items-center gap-3">
+        <div id="joystick-circle" class="joystick-circle" role="application" aria-label="Movement Joystick">
+          <div id="joystick-dot" class="joystick-dot" aria-hidden="true"></div>
+        </div>
+        <div class="hidden sm:block text-xs text-amber-200/80 font-medium leading-snug">
+          Drag the dot<br />to steer the tiger
+        </div>
+      </div>
+
+      <!-- Pounce / Dash Action Button & Hint -->
+      <div class="flex items-center gap-3">
+        <div class="hidden lg:block glass-panel rounded-2xl px-4 py-2 text-xs text-amber-100/85">
+          <span class="font-bold text-amber-300">WASD / Arrows</span> Prowl &bull;
+          <span class="font-bold text-amber-300">Space</span> Pounce &bull;
+          <span class="font-bold text-amber-300">F</span> Fight &bull;
+          <span class="font-bold text-amber-300">Drag</span> Orbit Camera
+        </div>
+        <button id="btn-pounce" type="button" class="interactive-btn rounded-2xl px-5 py-3 text-sm sm:text-base font-extrabold tracking-wide text-amber-950 uppercase">
+          ⚡ Pounce
+        </button>
+        <button id="btn-fight" type="button" class="interactive-btn rounded-2xl px-5 py-3 text-sm sm:text-base font-extrabold tracking-wide text-amber-950 uppercase">
+          ⚔️ Fight
+        </button>
+      </div>
+    </footer>
+
+    <!-- Start / Title Modal Overlay -->
+    <div id="start-overlay" class="fixed inset-0 z-20 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 text-center">
+        <div class="text-5xl mb-3" aria-hidden="true">🐅</div>
+        <h1 class="game-title text-3xl sm:text-4xl font-black text-amber-400 tracking-wide mb-2">
+          TIGER JUNGLE PROWL
+        </h1>
+        <p class="text-sm sm:text-base text-amber-100/85 mb-5 leading-relaxed">
+          Guide the golden-striped tiger through the ancient sacred grove. Collect glowing sun medallions, leap over or weave past stone obelisks, and watch your spirit energy!
+        </p>
+
+        <div class="grid grid-cols-2 gap-2.5 text-left text-xs sm:text-sm bg-emerald-950/60 border border-amber-500/25 rounded-2xl p-3.5 mb-6">
+          <div><span class="font-bold text-amber-300">Move:</span> WASD / Arrows / Pad</div>
+          <div><span class="font-bold text-amber-300">Pounce:</span> Space / Button</div>
+          <div><span class="font-bold text-amber-300">Camera:</span> Drag Mouse / Touch</div>
+          <div><span class="font-bold text-amber-300">Goal:</span> Gather Medallions</div>
+        </div>
+
+        <button id="btn-start" type="button" class="interactive-btn w-full rounded-2xl py-3.5 text-base sm:text-lg font-extrabold text-amber-950 uppercase tracking-wider">
+          Enter the Jungle
+        </button>
+      </div>
+    </div>
+
+    <!-- Pause Modal Overlay -->
+    <div id="pause-overlay" class="hidden fixed inset-0 z-20 flex items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl max-w-sm w-full p-6 text-center">
+        <h2 class="game-title text-2xl sm:text-3xl font-black text-amber-400 mb-2">GAME PAUSED</h2>
+        <p class="text-sm text-amber-100/80 mb-6">The jungle rests while your tiger catches its breath.</p>
+        <div class="flex flex-col gap-3">
+          <button id="btn-resume" type="button" class="interactive-btn w-full rounded-2xl py-3 font-extrabold text-amber-950 uppercase">
+            Resume Prowl
+          </button>
+          <button id="btn-restart-pause" type="button" class="secondary-btn w-full rounded-2xl py-3 font-bold text-amber-200 uppercase">
+            Restart Run
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Modal Overlay -->
+    <div id="gameover-overlay" class="hidden fixed inset-0 z-20 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
+      <div class="glass-panel rounded-3xl max-w-md w-full p-6 sm:p-8 text-center">
+        <div class="text-4xl mb-2" aria-hidden="true">🌘</div>
+        <h2 id="gameover-title" class="game-title text-2xl sm:text-3xl font-black text-amber-400 mb-2">SPIRIT FADED</h2>
+        <p id="gameover-reason" class="text-sm text-amber-100/85 mb-5">Your tiger's spirit energy ran out in the wild.</p>
+
+        <div class="flex justify-around bg-emerald-950/70 border border-amber-500/25 rounded-2xl p-4 mb-6">
+          <div>
+            <div class="text-xs uppercase text-amber-300/75 font-semibold">Medallions</div>
+            <div id="final-score" class="text-2xl sm:text-3xl font-black text-amber-300">0</div>
+          </div>
+          <div class="w-px bg-amber-500/25"></div>
+          <div>
+            <div class="text-xs uppercase text-amber-300/75 font-semibold">Best Score</div>
+            <div id="final-best" class="text-2xl sm:text-3xl font-black text-emerald-300">0</div>
+          </div>
+        </div>
+
+        <button id="btn-play-again" type="button" class="interactive-btn w-full rounded-2xl py-3.5 text-base sm:text-lg font-extrabold text-amber-950 uppercase tracking-wider">
+          Prowl Again
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * TIGER JUNGLE PROWL 3D
+     * Self-contained Three.js 3D game with procedural jungle terrain, articulated 3D tiger,
+     * orbiting camera controls, Web Audio API sound effects (no external audio URLs),
+     * touch & keyboard controls, and responsive canvas resizing.
+     */
+
+    // Safe Web Audio Synthesizer for sound effects (no external files required)
+    class JungleAudio {
+      constructor() {
+        this.ctx = null;
+        this.enabled = true;
+      }
+
+      init() {
+        try {
+          if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) {
+              this.ctx = new AudioCtx();
+            }
+          }
+          if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+          }
+        } catch (err) {
+          // Ignore audio initialization restrictions
+        }
+      }
+
+      toggle() {
+        this.enabled = !this.enabled;
+        if (this.enabled) {
+          this.init();
+        }
+        return this.enabled;
+      }
+
+      playTone(freq, duration, type = 'sine', gainPeak = 0.08, slideTo = null) {
+        if (!this.enabled) return;
+        try {
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, now);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+          }
+
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(now);
+          osc.stop(now + duration + 0.02);
+        } catch (err) {
+          // Ignore audio playback errors
+        }
+      }
+
+      playCollect() {
+        this.playTone(587.33, 0.14, 'triangle', 0.1, 880);
+        setTimeout(() => this.playTone(880, 0.18, 'sine', 0.09, 1174.66), 70);
+      }
+
+      playPounce() {
+        this.playTone(210, 0.22, 'sawtooth', 0.08, 460);
+      }
+
+      playBump() {
+        this.playTone(150, 0.2, 'square', 0.08, 75);
+      }
+
+      playGameOver() {
+        this.playTone(330, 0.22, 'triangle', 0.1, 247);
+        setTimeout(() => this.playTone(220, 0.35, 'sawtooth', 0.09, 130), 170);
+      }
+    }
+
+    class TigerJungleGame {
+      constructor() {
+        this.container = document.getElementById('canvas-container');
+        this.audio = new JungleAudio();
+        this.clock = new THREE.Clock();
+
+        this.arenaRadius = 56;
+        this.score = 0;
+        this.bestScore = this.loadBestScore();
+        this.maxSpirit = 250;
+        this.spirit = 250;
+        this.elapsedTime = 0;
+        this.pounceCooldown = 0;
+        this.pounceTimer = 0;
+        this.invulnTimer = 0;
+        this.stalkerSlowTimer = 0;
+        this.level = 1;
+        this.state = 'START';
+
+        this.tiger = null;
+        this.tigerParts = {};
+        this.tigerVel = new THREE.Vector3(0, 0, 0);
+
+        this.stalkers = [];
+
+        this.medallions = [];
+        this.obstacles = [];
+        this.particles = [];
+        this.motes = [];
+
+        this.keys = { up: false, down: false, left: false, right: false };
+        this.joystickActive = false;
+        this.joystickVec = { x: 0, y: 0 };
+
+        this.isDraggingCamera = false;
+        this.lastPointerX = 0;
+        this.lastPointerY = 0;
+        this.cameraYaw = 0;
+        this.cameraPitch = 0.52;
+        this.cameraDistance = 14.5;
+
+        this.toastTimeout = null;
+
+        this.ui = {
+          score: document.getElementById('score-display'),
+          best: document.getElementById('best-display'),
+          spirit: document.getElementById('spirit-display'),
+          healthBar: document.getElementById('health-bar-fill'),
+          level: document.getElementById('level-display'),
+          rivals: document.getElementById('rivals-display'),
+          startOverlay: document.getElementById('start-overlay'),
+          pauseOverlay: document.getElementById('pause-overlay'),
+          gameoverOverlay: document.getElementById('gameover-overlay'),
+          gameoverTitle: document.getElementById('gameover-title'),
+          gameoverReason: document.getElementById('gameover-reason'),
+          finalScore: document.getElementById('final-score'),
+          finalBest: document.getElementById('final-best'),
+          toast: document.getElementById('status-toast'),
+          testBadge: document.getElementById('self-test-badge'),
+          soundIcon: document.getElementById('sound-icon'),
+          soundLabel: document.getElementById('sound-label')
+        };
+
+        this.updateScoreUI();
+        this.updateSpiritUI();
+        this.updateLevelUI();
+        this.initThreeScene();
+        this.buildTiger();
+        this.populateWorld();
+        this.bindEvents();
+      }
+
+      loadBestScore() {
+        try {
+          return Number(localStorage.getItem('tigerJungleBestScore') || '0') || 0;
+        } catch (e) {
+          return 0;
+        }
+      }
+
+      saveBestScore(val) {
+        try {
+          localStorage.setItem('tigerJungleBestScore', String(val));
+        } catch (e) {
+          // Ignore storage errors
+        }
+      }
+
+      showToast(message, duration = 2000) {
+        if (!this.ui.toast) return;
+        this.ui.toast.textContent = message;
+        this.ui.toast.classList.remove('hidden');
+        if (this.toastTimeout) {
+          clearTimeout(this.toastTimeout);
+        }
+        this.toastTimeout = setTimeout(() => {
+          this.ui.toast.classList.add('hidden');
+        }, duration);
+      }
+
+      initThreeScene() {
+        this.scene = new THREE.Scene();
+        this.scene.fog = new THREE.FogExp2(0x0d261b, 0.014);
+
+        const width = this.container.clientWidth || window.innerWidth;
+        const height = this.container.clientHeight || window.innerHeight;
+
+        this.camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 220);
+        this.camera.position.set(0, 8, 14.5);
+
+        this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        this.renderer.setSize(width, height);
+        this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        this.renderer.shadowMap.enabled = true;
+        this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        this.container.appendChild(this.renderer.domElement);
+
+        // Jungle lighting
+        const hemiLight = new THREE.HemisphereLight(0xa7f3d0, 0x062015, 0.95);
+        this.scene.add(hemiLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfef08a, 1.25);
+        sunLight.position.set(22, 34, 18);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        sunLight.shadow.camera.near = 2;
+        sunLight.shadow.camera.far = 120;
+        const d = 58;
+        sunLight.shadow.camera.left = -d;
+        sunLight.shadow.camera.right = d;
+        sunLight.shadow.camera.top = d;
+        sunLight.shadow.camera.bottom = -d;
+        this.scene.add(sunLight);
+
+        // Lush jungle clearing ground
+        const groundGeo = new THREE.CircleGeometry(this.arenaRadius + 6, 64);
+        const groundMat = new THREE.MeshStandardMaterial({
+          color: 0x143827,
+          roughness: 0.92,
+          metalness: 0.04
+        });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        this.scene.add(ground);
+
+        // Inner sacred ring path
+        const ringGeo = new THREE.RingGeometry(11.5, 12.6, 48);
+        const ringMat = new THREE.MeshStandardMaterial({
+          color: 0x1e4d36,
+          roughness: 0.85,
+          side: THREE.DoubleSide
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.02;
+        ring.receiveShadow = true;
+        this.scene.add(ring);
+
+        // Outer jungle ring path for wider exploration
+        const outerRingGeo = new THREE.RingGeometry(28.5, 29.8, 64);
+        const outerRing = new THREE.Mesh(outerRingGeo, ringMat);
+        outerRing.rotation.x = -Math.PI / 2;
+        outerRing.position.y = 0.02;
+        outerRing.receiveShadow = true;
+        this.scene.add(outerRing);
+
+        // Perimeter jungle trees
+        const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3f2617, roughness: 0.9 });
+        const foliageMat = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.8 });
+        const foliageBrightMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.78 });
+
+        const treeCount = 54;
+        for (let i = 0; i < treeCount; i++) {
+          const angle = (i / treeCount) * Math.PI * 2;
+          const radius = this.arenaRadius + 1.5 + (i % 3) * 2.5;
+          const tx = Math.cos(angle) * radius;
+          const tz = Math.sin(angle) * radius;
+
+          const treeGroup = new THREE.Group();
+          treeGroup.position.set(tx, 0, tz);
+
+          const trunkH = 6 + (i % 4) * 1.8;
+          const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.65, trunkH, 7), trunkMat);
+          trunk.position.y = trunkH / 2;
+          trunk.castShadow = true;
+          treeGroup.add(trunk);
+
+          const crown = new THREE.Mesh(
+            new THREE.ConeGeometry(2.8 + (i % 2) * 0.7, 5.5, 7),
+            i % 2 === 0 ? foliageMat : foliageBrightMat
+          );
+          crown.position.y = trunkH + 1.8;
+          crown.castShadow = true;
+          treeGroup.add(crown);
+
+          this.scene.add(treeGroup);
+        }
+
+        // Ambient glowing jungle fireflies
+        const moteGeo = new THREE.SphereGeometry(0.11, 6, 6);
+        const moteMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+        for (let i = 0; i < 48; i++) {
+          const mote = new THREE.Mesh(moteGeo, moteMat);
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.random() * (this.arenaRadius - 2);
+          const baseY = 1.2 + Math.random() * 3.5;
+          mote.position.set(Math.cos(a) * r, baseY, Math.sin(a) * r);
+          mote.userData = { baseY, phase: Math.random() * Math.PI * 2, speed: 1.5 + Math.random() * 2 };
+          this.scene.add(mote);
+          this.motes.push(mote);
+        }
+      }
+
+      createTigerFurTexture(baseHex, stripeHex, bellyHex) {
+        const canvas = document.createElement('canvas');
+        canvas.width = 256;
+        canvas.height = 256;
+        const ctx = canvas.getContext('2d');
+
+        // Base fur coat with subtle organic grain
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(0, 0, 256, 256);
+
+        for (let i = 0; i < 650; i++) {
+          const x = Math.random() * 256;
+          const y = Math.random() * 256;
+          const len = 4 + Math.random() * 10;
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.lineTo(x + (Math.random() - 0.5) * 3, y + len);
+          ctx.stroke();
+        }
+
+        // Cream/pale underbelly band along lower edge
+        ctx.fillStyle = bellyHex;
+        ctx.fillRect(0, 198, 256, 58);
+
+        // Tapered vertical dark stripes across the coat
+        ctx.fillStyle = stripeHex;
+        for (let x = 14; x < 248; x += 22) {
+          const wave = Math.sin(x * 0.08) * 6;
+          ctx.beginPath();
+          ctx.moveTo(x - 4.5, 0);
+          ctx.quadraticCurveTo(x + wave + 5, 85, x - 2 + wave * 0.5, 165);
+          ctx.quadraticCurveTo(x - 6, 190, x - 1, 204);
+          ctx.lineTo(x + 4, 204);
+          ctx.quadraticCurveTo(x + 2, 180, x + 6 + wave * 0.5, 110);
+          ctx.quadraticCurveTo(x + 8, 45, x + 3.5, 0);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.wrapS = THREE.RepeatWrapping;
+        texture.wrapT = THREE.ClampToEdgeWrapping;
+        texture.needsUpdate = true;
+        return texture;
+      }
+
+      buildTiger() {
+        // More realistic articulated 3D Tiger with striped fur texture, chest ruff, snout & whiskers
+        const tigerGroup = new THREE.Group();
+
+        const furTex = this.createTigerFurTexture('#e86414', '#181412', '#fdf3dc');
+        const furMat = new THREE.MeshStandardMaterial({
+          map: furTex,
+          roughness: 0.68,
+          metalness: 0.04
+        });
+        const creamMat = new THREE.MeshStandardMaterial({
+          color: 0xfef3c7,
+          roughness: 0.75
+        });
+        const darkFurMat = new THREE.MeshStandardMaterial({
+          color: 0x1c1715,
+          roughness: 0.78
+        });
+        const noseMat = new THREE.MeshStandardMaterial({
+          color: 0xd9758b,
+          roughness: 0.45
+        });
+        const eyeMat = new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0x854d0e,
+          emissiveIntensity: 0.35,
+          roughness: 0.2
+        });
+        const pupilMat = new THREE.MeshBasicMaterial({ color: 0x09090b });
+
+        // Sculpted ribcage & hindquarters
+        const ribcage = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 14), furMat);
+        ribcage.scale.set(0.95, 0.92, 1.35);
+        ribcage.position.set(0, 1.15, 0.35);
+        ribcage.castShadow = true;
+        tigerGroup.add(ribcage);
+
+        const hindquarters = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 14), furMat);
+        hindquarters.scale.set(0.92, 0.9, 1.25);
+        hindquarters.position.set(0, 1.16, -0.52);
+        hindquarters.castShadow = true;
+        tigerGroup.add(hindquarters);
+
+        // Fluffy cheek/neck ruff
+        const ruff = new THREE.Mesh(new THREE.SphereGeometry(0.56, 14, 12), creamMat);
+        ruff.scale.set(1.08, 0.95, 0.9);
+        ruff.position.set(0, 1.38, 0.92);
+        ruff.castShadow = true;
+        tigerGroup.add(ruff);
+
+        // Head pivot group
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.62, 1.22);
+
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 14), furMat);
+        cranium.scale.set(1.04, 0.94, 1.08);
+        cranium.position.set(0, 0.08, 0.2);
+        cranium.castShadow = true;
+        headGroup.add(cranium);
+
+        // Snout & jaw
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.32, 0.52), creamMat);
+        snout.position.set(0, -0.04, 0.72);
+        snout.castShadow = true;
+        headGroup.add(snout);
+
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.12), noseMat);
+        nose.position.set(0, 0.08, 0.98);
+        headGroup.add(nose);
+
+        // Eyes + vertical pupils
+        const makeEye = (side) => {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.09, 10, 10), eyeMat);
+          eye.scale.set(1.1, 0.85, 0.7);
+          eye.position.set(side * 0.25, 0.2, 0.66);
+          headGroup.add(eye);
+
+          const pupil = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.11, 0.04), pupilMat);
+          pupil.position.set(side * 0.25, 0.2, 0.72);
+          headGroup.add(pupil);
+        };
+        makeEye(-1);
+        makeEye(1);
+
+        // Whiskers
+        const whiskerMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+        for (const side of [-1, 1]) {
+          for (let w = -1; w <= 1; w++) {
+            const whisker = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 4), whiskerMat);
+            whisker.rotation.z = Math.PI / 2 + w * 0.12;
+            whisker.rotation.y = side * 0.35;
+            whisker.position.set(side * 0.36, -0.04 + w * 0.04, 0.78);
+            headGroup.add(whisker);
+          }
+        }
+
+        // Rounded feline ears
+        const earGeo = new THREE.SphereGeometry(0.17, 10, 10);
+        const leftEar = new THREE.Mesh(earGeo, darkFurMat);
+        leftEar.scale.set(0.95, 1.15, 0.55);
+        leftEar.position.set(-0.34, 0.54, 0.14);
+        leftEar.rotation.z = 0.25;
+        headGroup.add(leftEar);
+
+        const rightEar = new THREE.Mesh(earGeo, darkFurMat);
+        rightEar.scale.set(0.95, 1.15, 0.55);
+        rightEar.position.set(0.34, 0.54, 0.14);
+        rightEar.rotation.z = -0.25;
+        headGroup.add(rightEar);
+
+        tigerGroup.add(headGroup);
+
+        // Four muscular limbs with upper thigh/shoulder and lower paw
+        const createLeg = (x, z, isFront) => {
+          const pivot = new THREE.Group();
+          pivot.position.set(x, 0.92, z);
+
+          const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.16, 0.52, 10), furMat);
+          upper.position.y = -0.22;
+          upper.castShadow = true;
+          pivot.add(upper);
+
+          const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.46, 10), isFront ? furMat : creamMat);
+          lower.position.y = -0.62;
+          lower.castShadow = true;
+          pivot.add(lower);
+
+          const paw = new THREE.Mesh(new THREE.SphereGeometry(0.17, 10, 8), creamMat);
+          paw.scale.set(1.0, 0.55, 1.25);
+          paw.position.set(0, -0.84, 0.05);
+          paw.castShadow = true;
+          pivot.add(paw);
+
+          tigerGroup.add(pivot);
+          return pivot;
+        };
+
+        const frontLeftLeg = createLeg(-0.38, 0.78, true);
+        const frontRightLeg = createLeg(0.38, 0.78, true);
+        const backLeftLeg = createLeg(-0.38, -0.78, false);
+        const backRightLeg = createLeg(0.38, -0.78, false);
+
+        // Articulated Tail
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(0, 1.28, -1.12);
+        const tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.45, 8), furMat);
+        tailMesh.rotation.x = -Math.PI / 3.1;
+        tailMesh.position.set(0, 0.25, -0.6);
+        tailMesh.castShadow = true;
+        tailPivot.add(tailMesh);
+
+        const tailTip = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), darkFurMat);
+        tailTip.position.set(0, 0.54, -1.22);
+        tailPivot.add(tailTip);
+
+        tigerGroup.add(tailPivot);
+
+        this.tiger = tigerGroup;
+        this.tigerParts = {
+          head: headGroup,
+          frontLeftLeg,
+          frontRightLeg,
+          backLeftLeg,
+          backRightLeg,
+          tail: tailPivot
+        };
+
+        this.scene.add(this.tiger);
+
+        // Rival shadow-tigers are spawned per level in spawnStalkersForLevel()
+        this.spawnStalkersForLevel(this.level);
+      }
+
+      createSingleStalkerTiger(spawnX, spawnZ, index = 0) {
+        const stalkerGroup = new THREE.Group();
+
+        const stalkerTex = this.createTigerFurTexture('#272236', '#09080f', '#7f1d1d');
+        const shadowMat = new THREE.MeshStandardMaterial({
+          map: stalkerTex,
+          roughness: 0.58,
+          metalness: 0.12
+        });
+        const crimsonTrim = new THREE.MeshStandardMaterial({
+          color: 0x991b1b,
+          roughness: 0.65
+        });
+        const emberEye = new THREE.MeshBasicMaterial({
+          color: 0xff3b30
+        });
+
+        const ribcage = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 14), shadowMat);
+        ribcage.scale.set(0.96, 0.94, 1.38);
+        ribcage.position.set(0, 1.2, 0.36);
+        ribcage.castShadow = true;
+        stalkerGroup.add(ribcage);
+
+        const hindquarters = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 14), shadowMat);
+        hindquarters.scale.set(0.94, 0.92, 1.28);
+        hindquarters.position.set(0, 1.2, -0.54);
+        hindquarters.castShadow = true;
+        stalkerGroup.add(hindquarters);
+
+        const headGroup = new THREE.Group();
+        headGroup.position.set(0, 1.68, 1.26);
+
+        const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.54, 16, 14), shadowMat);
+        cranium.scale.set(1.05, 0.95, 1.1);
+        cranium.position.set(0, 0.08, 0.22);
+        cranium.castShadow = true;
+        headGroup.add(cranium);
+
+        const snout = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.32, 0.54), crimsonTrim);
+        snout.position.set(0, -0.04, 0.74);
+        snout.castShadow = true;
+        headGroup.add(snout);
+
+        const nose = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.14, 0.12), emberEye);
+        nose.position.set(0, 0.08, 1.0);
+        headGroup.add(nose);
+
+        for (const side of [-1, 1]) {
+          const eye = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 10), emberEye);
+          eye.position.set(side * 0.25, 0.2, 0.68);
+          headGroup.add(eye);
+        }
+
+        const earGeo = new THREE.SphereGeometry(0.17, 10, 10);
+        const leftEar = new THREE.Mesh(earGeo, crimsonTrim);
+        leftEar.scale.set(0.95, 1.15, 0.55);
+        leftEar.position.set(-0.34, 0.54, 0.14);
+        leftEar.rotation.z = 0.25;
+        headGroup.add(leftEar);
+
+        const rightEar = new THREE.Mesh(earGeo, crimsonTrim);
+        rightEar.scale.set(0.95, 1.15, 0.55);
+        rightEar.position.set(0.34, 0.54, 0.14);
+        rightEar.rotation.z = -0.25;
+        headGroup.add(rightEar);
+
+        stalkerGroup.add(headGroup);
+
+        const createLeg = (x, z, isFront) => {
+          const pivot = new THREE.Group();
+          pivot.position.set(x, 0.95, z);
+
+          const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.54, 10), shadowMat);
+          upper.position.y = -0.22;
+          upper.castShadow = true;
+          pivot.add(upper);
+
+          const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.48, 10), isFront ? shadowMat : crimsonTrim);
+          lower.position.y = -0.64;
+          lower.castShadow = true;
+          pivot.add(lower);
+
+          const paw = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), crimsonTrim);
+          paw.scale.set(1.0, 0.55, 1.25);
+          paw.position.set(0, -0.87, 0.05);
+          paw.castShadow = true;
+          pivot.add(paw);
+
+          stalkerGroup.add(pivot);
+          return pivot;
+        };
+
+        const frontLeftLeg = createLeg(-0.4, 0.8, true);
+        const frontRightLeg = createLeg(0.4, 0.8, true);
+        const backLeftLeg = createLeg(-0.4, -0.8, false);
+        const backRightLeg = createLeg(0.4, -0.8, false);
+
+        const tailPivot = new THREE.Group();
+        tailPivot.position.set(0, 1.32, -1.16);
+        const tailMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.14, 1.5, 8), shadowMat);
+        tailMesh.rotation.x = -Math.PI / 3.1;
+        tailMesh.position.set(0, 0.25, -0.62);
+        tailMesh.castShadow = true;
+        tailPivot.add(tailMesh);
+        stalkerGroup.add(tailPivot);
+
+        stalkerGroup.position.set(spawnX, 0, spawnZ);
+        this.scene.add(stalkerGroup);
+
+        const maxHp = 4 + (this.level - 1) * 2;
+        return {
+          mesh: stalkerGroup,
+          parts: {
+            head: headGroup,
+            frontLeftLeg,
+            frontRightLeg,
+            backLeftLeg,
+            backRightLeg,
+            tail: tailPivot
+          },
+          vel: new THREE.Vector3(0, 0, 0),
+          hp: maxHp,
+          maxHp,
+          hitFlashTimer: 0,
+          phaseOffset: index * 1.35
+        };
+      }
+
+      spawnStalkersForLevel(levelNum) {
+        for (const s of this.stalkers) {
+          this.scene.remove(s.mesh);
+        }
+        this.stalkers = [];
+
+        const count = Math.min(7, levelNum);
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2 + Math.PI * 0.75;
+          const dist = 24 + (i % 2) * 8;
+          const sx = Math.cos(angle) * dist;
+          const sz = Math.sin(angle) * dist;
+          this.stalkers.push(this.createSingleStalkerTiger(sx, sz, i));
+        }
+        this.updateLevelUI();
+      }
+
+      populateWorld() {
+        // Clear previous medallions & obstacles
+        for (const med of this.medallions) {
+          this.scene.remove(med.mesh);
+        }
+        this.medallions = [];
+
+        for (const obs of this.obstacles) {
+          this.scene.remove(obs.mesh);
+        }
+        this.obstacles = [];
+
+        // Reset player tiger position & velocity
+        if (this.tiger) {
+          this.tiger.position.set(0, 0, 0);
+          this.tiger.rotation.y = 0;
+        }
+        this.tigerVel.set(0, 0, 0);
+
+        // Spawn rival shadow-tigers for the current level
+        this.spawnStalkersForLevel(this.level);
+
+        // Spawn varied jungle obstacles (stone obelisks, mossy boulders, bramble bushes, and spirit totems)
+        const obstacleCount = 24;
+        const stoneMat = new THREE.MeshStandardMaterial({
+          color: 0x475569,
+          roughness: 0.88,
+          metalness: 0.1
+        });
+        const mossCapMat = new THREE.MeshStandardMaterial({
+          color: 0x15803d,
+          roughness: 0.85
+        });
+        const boulderMat = new THREE.MeshStandardMaterial({
+          color: 0x57534e,
+          roughness: 0.92,
+          metalness: 0.05
+        });
+        const brambleMat = new THREE.MeshStandardMaterial({
+          color: 0x3f2e21,
+          roughness: 0.9
+        });
+        const thornLeafMat = new THREE.MeshStandardMaterial({
+          color: 0x14532d,
+          roughness: 0.8
+        });
+        const totemWoodMat = new THREE.MeshStandardMaterial({
+          color: 0x451a03,
+          roughness: 0.82
+        });
+        const runeGlowMat = new THREE.MeshStandardMaterial({
+          color: 0x38bdf8,
+          emissive: 0x0284c7,
+          emissiveIntensity: 0.65,
+          roughness: 0.3
+        });
+
+        for (let i = 0; i < obstacleCount; i++) {
+          let x = 0;
+          let z = 0;
+          let validPos = false;
+          let attempts = 0;
+
+          while (!validPos && attempts < 45) {
+            attempts++;
+            const angle = Math.random() * Math.PI * 2;
+            const radius = 7 + Math.random() * (this.arenaRadius - 11);
+            x = Math.cos(angle) * radius;
+            z = Math.sin(angle) * radius;
+
+            // Keep clear of tiger spawn
+            if (Math.hypot(x, z) < 6.5) continue;
+
+            // Keep clear of other obstacles
+            validPos = this.obstacles.every((other) => Math.hypot(other.x - x, other.z - z) > 6.0);
+          }
+
+          const kindIndex = i % 4;
+          const group = new THREE.Group();
+          group.position.set(x, 0, z);
+
+          let height = 2.8;
+          let radius = 1.15;
+          let kind = 'obelisk';
+          let spiritCost = 14;
+          let hintText = 'Stone obelisk! Pounce over or weave around.';
+
+          if (kindIndex === 0) {
+            // 1. Tall Mossy Stone Obelisk
+            kind = 'obelisk';
+            height = 2.8 + (i % 3) * 0.7;
+            radius = 1.1;
+            spiritCost = 14;
+            hintText = 'Stone obelisk! Weave around or pounce high.';
+
+            const pillar = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.85, radius, height, 6), stoneMat);
+            pillar.position.y = height / 2;
+            pillar.castShadow = true;
+            pillar.receiveShadow = true;
+            group.add(pillar);
+
+            const cap = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.92, radius * 0.92, 0.35, 6), mossCapMat);
+            cap.position.y = height + 0.15;
+            cap.castShadow = true;
+            group.add(cap);
+          } else if (kindIndex === 1) {
+            // 2. Low Mossy Boulder (great for leaping over!)
+            kind = 'boulder';
+            height = 1.45;
+            radius = 1.25;
+            spiritCost = 10;
+            hintText = 'Mossy boulder! Pounce right over it.';
+
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(radius, 1), boulderMat);
+            rock.scale.set(1.15, 0.72, 1.05);
+            rock.position.y = 0.75;
+            rock.castShadow = true;
+            rock.receiveShadow = true;
+            group.add(rock);
+
+            const mossPatch = new THREE.Mesh(new THREE.SphereGeometry(radius * 0.85, 10, 8), mossCapMat);
+            mossPatch.scale.set(1.05, 0.35, 0.95);
+            mossPatch.position.set(0, 1.18, 0);
+            group.add(mossPatch);
+          } else if (kindIndex === 2) {
+            // 3. Thorny Bramble Bush
+            kind = 'bramble';
+            height = 1.65;
+            radius = 1.3;
+            spiritCost = 16;
+            hintText = 'Thorny bramble thicket! Steer clear or pounce over.';
+
+            const tangle = new THREE.Mesh(new THREE.DodecahedronGeometry(radius * 0.92, 1), brambleMat);
+            tangle.scale.set(1.2, 0.82, 1.1);
+            tangle.position.y = 0.8;
+            tangle.castShadow = true;
+            group.add(tangle);
+
+            for (let b = 0; b < 5; b++) {
+              const ba = (b / 5) * Math.PI * 2;
+              const leafCluster = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 5), thornLeafMat);
+              leafCluster.position.set(Math.cos(ba) * 0.72, 1.05 + (b % 2) * 0.2, Math.sin(ba) * 0.72);
+              leafCluster.rotation.z = Math.cos(ba) * 0.55;
+              leafCluster.rotation.x = Math.sin(ba) * 0.55;
+              group.add(leafCluster);
+            }
+          } else {
+            // 4. Spirit Rune Totem
+            kind = 'totem';
+            height = 2.6;
+            radius = 0.95;
+            spiritCost = 18;
+            hintText = 'Spirit rune totem! Guard your spirit energy.';
+
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.58, height, 8), totemWoodMat);
+            post.position.y = height / 2;
+            post.castShadow = true;
+            group.add(post);
+
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.08, 8, 20), runeGlowMat);
+            ring.position.y = height * 0.65;
+            group.add(ring);
+
+            const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.42, 0), runeGlowMat);
+            crystal.position.y = height + 0.55;
+            group.add(crystal);
+          }
+
+          this.scene.add(group);
+          this.obstacles.push({
+            mesh: group,
+            x,
+            z,
+            radius,
+            height,
+            kind,
+            spiritCost,
+            hintText,
+            phase: Math.random() * Math.PI * 2
+          });
+        }
+
+        // Spawn golden sun medallions & special jungle collectibles
+        for (let i = 0; i < 18; i++) {
+          this.spawnMedallion(i);
+        }
+      }
+
+      spawnMedallion(seedIndex = 0) {
+        const medGroup = new THREE.Group();
+
+        // Cycle through 4 collectible types:
+        // 0: Golden Sun Medallion (+1 pt, +16 Spirit)
+        // 1: Emerald Spirit Leaf (+2 pts, +28 Spirit)
+        // 2: Ruby Fury Gem (+2 pts, +12 Spirit + instant Pounce recharge)
+        // 3: Sapphire Chill Orb (+3 pts, +14 Spirit + slows rival shadow-tiger)
+        const typeRoll = (seedIndex + this.medallions.length + Math.floor(Math.random() * 4)) % 4;
+        let kind = 'gold';
+        let points = 1;
+        let spiritGain = 35;
+        let burstColor = 0xfef08a;
+
+        if (typeRoll === 1) {
+          kind = 'emerald';
+          points = 2;
+          spiritGain = 60;
+          burstColor = 0x4ade80;
+
+          const leafMat = new THREE.MeshStandardMaterial({
+            color: 0x10b981,
+            emissive: 0x059669,
+            emissiveIntensity: 0.5,
+            roughness: 0.3,
+            metalness: 0.35
+          });
+          const blade = new THREE.Mesh(new THREE.ConeGeometry(0.68, 1.45, 5), leafMat);
+          blade.rotation.z = Math.PI / 2;
+          blade.scale.set(1, 1, 0.32);
+          medGroup.add(blade);
+
+          const vein = new THREE.Mesh(
+            new THREE.BoxGeometry(1.15, 0.08, 0.24),
+            new THREE.MeshBasicMaterial({ color: 0xa7f3d0 })
+          );
+          medGroup.add(vein);
+        } else if (typeRoll === 2) {
+          kind = 'ruby';
+          points = 2;
+          spiritGain = 25;
+          burstColor = 0xfb7185;
+
+          const rubyMat = new THREE.MeshStandardMaterial({
+            color: 0xf43f5e,
+            emissive: 0xe11d48,
+            emissiveIntensity: 0.55,
+            roughness: 0.18,
+            metalness: 0.65
+          });
+          const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.75, 0), rubyMat);
+          gem.scale.set(0.95, 1.25, 0.95);
+          gem.castShadow = true;
+          medGroup.add(gem);
+        } else if (typeRoll === 3) {
+          kind = 'sapphire';
+          points = 3;
+          spiritGain = 30;
+          burstColor = 0x38bdf8;
+
+          const orbMat = new THREE.MeshStandardMaterial({
+            color: 0x0ea5e9,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.5,
+            roughness: 0.15,
+            metalness: 0.4
+          });
+          const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.72, 1), orbMat);
+          orb.castShadow = true;
+          medGroup.add(orb);
+
+          const halo = new THREE.Mesh(
+            new THREE.TorusGeometry(0.98, 0.07, 8, 22),
+            new THREE.MeshBasicMaterial({ color: 0xbae6fd })
+          );
+          halo.rotation.x = Math.PI / 3;
+          medGroup.add(halo);
+        } else {
+          // Default Golden Sun Medallion
+          const goldMat = new THREE.MeshStandardMaterial({
+            color: 0xfbbf24,
+            emissive: 0xd97706,
+            emissiveIntensity: 0.45,
+            roughness: 0.25,
+            metalness: 0.75
+          });
+
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.18, 20), goldMat);
+          disc.rotation.x = Math.PI / 2;
+          disc.castShadow = true;
+          medGroup.add(disc);
+
+          const coreMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+          const innerGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.36, 0), coreMat);
+          medGroup.add(innerGem);
+        }
+
+        let x = 0;
+        let z = 0;
+        let placed = false;
+        let attempts = 0;
+
+        while (!placed && attempts < 35) {
+          attempts++;
+          const angle = Math.random() * Math.PI * 2;
+          const r = 4 + Math.random() * (this.arenaRadius - 7);
+          x = Math.cos(angle) * r;
+          z = Math.sin(angle) * r;
+
+          const hitsObstacle = this.obstacles.some((obs) => Math.hypot(obs.x - x, obs.z - z) < obs.radius + 1.8);
+          const hitsMed = this.medallions.some((m) => Math.hypot(m.x - x, m.z - z) < 2.5);
+          if (!hitsObstacle && !hitsMed) {
+            placed = true;
+          }
+        }
+
+        medGroup.position.set(x, 1.35, z);
+        this.scene.add(medGroup);
+        this.medallions.push({
+          mesh: medGroup,
+          kind,
+          points,
+          spiritGain,
+          burstColor,
+          x,
+          z,
+          radius: 1.35,
+          phase: Math.random() * Math.PI * 2
+        });
+      }
+
+      spawnBurst(x, y, z, colorHex = 0xfbbf24, count = 12) {
+        const geo = new THREE.BoxGeometry(0.24, 0.24, 0.24);
+        const mat = new THREE.MeshBasicMaterial({ color: colorHex });
+
+        for (let i = 0; i < count; i++) {
+          const mesh = new THREE.Mesh(geo, mat);
+          mesh.position.set(x, y, z);
+          const angle = (i / count) * Math.PI * 2 + Math.random() * 0.4;
+          const speed = 3 + Math.random() * 5;
+          const vel = new THREE.Vector3(
+            Math.cos(angle) * speed,
+            2.5 + Math.random() * 4.5,
+            Math.sin(angle) * speed
+          );
+          this.scene.add(mesh);
+          this.particles.push({ mesh, vel, life: 0.55 + Math.random() * 0.25 });
+        }
+      }
+
+      startGame() {
+        this.audio.init();
+        this.score = 0;
+        this.level = 1;
+        this.spirit = this.maxSpirit;
+        this.pounceCooldown = 0;
+        this.pounceTimer = 0;
+        this.invulnTimer = 0;
+        this.stalkerSlowTimer = 0;
+        this.state = 'PLAYING';
+
+        this.populateWorld();
+        this.updateScoreUI();
+        this.updateSpiritUI();
+        this.updateLevelUI();
+
+        this.ui.startOverlay.classList.add('hidden');
+        this.ui.pauseOverlay.classList.add('hidden');
+        this.ui.gameoverOverlay.classList.add('hidden');
+        this.showToast('Level 1: Pounce into the rival tiger to defeat it!', 2200);
+      }
+
+      advanceToNextLevel() {
+        this.level += 1;
+        this.spirit = Math.min(this.maxSpirit, this.spirit + 65);
+        this.pounceCooldown = 0;
+        this.invulnTimer = 0.8;
+        this.updateScoreUI();
+        this.updateSpiritUI();
+        this.updateLevelUI();
+        this.spawnStalkersForLevel(this.level);
+        this.audio.playCollect();
+        this.showToast(`Level ${this.level}! ${this.stalkers.length} rival shadow-tigers on the prowl!`, 2400);
+      }
+
+      togglePause() {
+        if (this.state === 'PLAYING') {
+          this.state = 'PAUSED';
+          this.ui.pauseOverlay.classList.remove('hidden');
+        } else if (this.state === 'PAUSED') {
+          this.state = 'PLAYING';
+          this.ui.pauseOverlay.classList.add('hidden');
+          this.clock.getDelta();
+        }
+      }
+
+      triggerPounce() {
+        if (this.state !== 'PLAYING') return;
+        if (this.pounceCooldown > 0) {
+          this.showToast('Pounce recharging...', 1100);
+          return;
+        }
+
+        this.pounceTimer = 0.42;
+        this.pounceCooldown = 1.1;
+        this.tigerVel.y = 7.2;
+        this.audio.playPounce();
+        this.spawnBurst(this.tiger.position.x, 0.5, this.tiger.position.z, 0xf59e0b, 8);
+      }
+
+      triggerFight() {
+        if (this.state !== 'PLAYING') return;
+        if (this.pounceCooldown > 0) {
+          this.showToast('Striking...', 700);
+          return;
+        }
+
+        this.pounceTimer = 0.24;
+        this.pounceCooldown = 0.14;
+        this.tigerVel.y = Math.max(this.tigerVel.y, 4.2);
+
+        // Aim rapid strike toward nearest rival tiger if one exists
+        let nearest = null;
+        let bestDist = Infinity;
+        for (const s of this.stalkers) {
+          const d = Math.hypot(s.mesh.position.x - this.tiger.position.x, s.mesh.position.z - this.tiger.position.z);
+          if (d < bestDist) {
+            bestDist = d;
+            nearest = s;
+          }
+        }
+
+        if (nearest && bestDist > 0.05) {
+          const dirX = (nearest.mesh.position.x - this.tiger.position.x) / bestDist;
+          const dirZ = (nearest.mesh.position.z - this.tiger.position.z) / bestDist;
+          this.tiger.rotation.y = Math.atan2(dirX, dirZ);
+          this.tigerVel.x = dirX * 16.5;
+          this.tigerVel.z = dirZ * 16.5;
+        } else {
+          this.tigerVel.x = Math.sin(this.tiger.rotation.y) * 16.5;
+          this.tigerVel.z = Math.cos(this.tiger.rotation.y) * 16.5;
+        }
+
+        this.audio.playPounce();
+        this.spawnBurst(this.tiger.position.x, 0.8, this.tiger.position.z, 0xfbbf24, 8);
+      }
+
+      triggerGameOver(title, reason) {
+        if (this.state === 'GAMEOVER') return;
+        this.state = 'GAMEOVER';
+        this.audio.playGameOver();
+
+        if (this.score > this.bestScore) {
+          this.bestScore = this.score;
+          this.saveBestScore(this.bestScore);
+        }
+
+        this.updateScoreUI();
+        this.ui.gameoverTitle.textContent = title;
+        this.ui.gameoverReason.textContent = reason;
+        this.ui.finalScore.textContent = String(this.score);
+        this.ui.finalBest.textContent = String(this.bestScore);
+        this.ui.gameoverOverlay.classList.remove('hidden');
+      }
+
+      updateScoreUI() {
+        this.ui.score.textContent = String(this.score);
+        this.ui.best.textContent = String(this.bestScore);
+      }
+
+      updateSpiritUI() {
+        const rounded = Math.max(0, Math.ceil(this.spirit));
+        this.ui.spirit.textContent = `${rounded}`;
+        const ratio = Math.max(0, Math.min(1, this.spirit / this.maxSpirit));
+        if (this.ui.healthBar) {
+          this.ui.healthBar.style.width = `${(ratio * 100).toFixed(1)}%`;
+          if (ratio <= 0.25) {
+            this.ui.healthBar.className = 'h-full rounded-full bg-gradient-to-r from-rose-500 to-red-400 transition-all duration-150';
+          } else if (ratio <= 0.55) {
+            this.ui.healthBar.className = 'h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-150';
+          } else {
+            this.ui.healthBar.className = 'h-full rounded-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-150';
+          }
+        }
+        if (rounded <= 55) {
+          this.ui.spirit.className = 'text-lg sm:text-2xl font-bold text-rose-400 leading-tight';
+        } else {
+          this.ui.spirit.className = 'text-lg sm:text-2xl font-bold text-emerald-300 leading-tight';
+        }
+      }
+
+      updateLevelUI() {
+        if (this.ui.level) {
+          this.ui.level.textContent = String(this.level);
+        }
+        if (this.ui.rivals) {
+          this.ui.rivals.textContent = String(this.stalkers.length);
+        }
+      }
+
+      update(dt) {
+        this.elapsedTime += dt;
+
+        // Animate ambient fireflies even on start screen
+        for (const mote of this.motes) {
+          const d = mote.userData;
+          mote.position.y = d.baseY + Math.sin(this.elapsedTime * d.speed + d.phase) * 0.45;
+        }
+
+        // Animate obstacle accents (totem rings & crystals)
+        for (const obs of this.obstacles) {
+          if (obs.kind === 'totem') {
+            obs.mesh.children.forEach((child, idx) => {
+              if (idx === 1) {
+                child.rotation.z += dt * 1.8;
+              } else if (idx === 2) {
+                child.rotation.y += dt * 2.4;
+                child.position.y = obs.height + 0.55 + Math.sin(this.elapsedTime * 3 + obs.phase) * 0.14;
+              }
+            });
+          }
+        }
+
+        // Rotate medallions gently
+        for (const med of this.medallions) {
+          med.mesh.rotation.y += dt * 2.2;
+          med.mesh.position.y = 1.35 + Math.sin(this.elapsedTime * 3.2 + med.phase) * 0.22;
+        }
+
+        // Update burst particles
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+          const p = this.particles[i];
+          p.life -= dt;
+          p.vel.y -= 14 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.rotation.x += dt * 7;
+          p.mesh.rotation.y += dt * 7;
+          if (p.life <= 0) {
+            this.scene.remove(p.mesh);
+            this.particles.splice(i, 1);
+          }
+        }
+
+        if (this.state !== 'PLAYING') {
+          // Gentle idle breathing for tiger on start/pause screens
+          if (this.tigerParts.tail) {
+            this.tigerParts.tail.rotation.z = Math.sin(this.elapsedTime * 2.5) * 0.25;
+          }
+          this.updateCamera(dt);
+          return;
+        }
+
+        // Cooldowns
+        if (this.pounceCooldown > 0) this.pounceCooldown = Math.max(0, this.pounceCooldown - dt);
+        if (this.pounceTimer > 0) this.pounceTimer = Math.max(0, this.pounceTimer - dt);
+        if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+        if (this.stalkerSlowTimer > 0) this.stalkerSlowTimer = Math.max(0, this.stalkerSlowTimer - dt);
+
+        // Compute movement input relative to camera yaw
+        let moveX = this.joystickVec.x;
+        let moveZ = this.joystickVec.y;
+        if (this.keys.up) moveZ -= 1;
+        if (this.keys.down) moveZ += 1;
+        if (this.keys.left) moveX -= 1;
+        if (this.keys.right) moveX += 1;
+
+        const rawLen = Math.hypot(moveX, moveZ);
+        const inputScale = Math.min(1, rawLen);
+        let speed = this.pounceTimer > 0 ? 18.5 : 10.5 * Math.max(0.25, inputScale);
+
+        if (rawLen > 0.01) {
+          moveX /= rawLen;
+          moveZ /= rawLen;
+          // Rotate input vector by cameraYaw so "Up" always pushes away from camera
+          const sinY = Math.sin(this.cameraYaw);
+          const cosY = Math.cos(this.cameraYaw);
+          const worldDirX = moveX * cosY + moveZ * sinY;
+          const worldDirZ = -moveX * sinY + moveZ * cosY;
+
+          this.tigerVel.x = THREE.MathUtils.lerp(this.tigerVel.x, worldDirX * speed, dt * 11);
+          this.tigerVel.z = THREE.MathUtils.lerp(this.tigerVel.z, worldDirZ * speed, dt * 11);
+
+          // Smoothly face movement direction
+          const targetYaw = Math.atan2(worldDirX, worldDirZ);
+          let diff = targetYaw - this.tiger.rotation.y;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.tiger.rotation.y += diff * Math.min(1, dt * 14);
+        } else {
+          // If pouncing without directional keys, lunge forward along facing angle
+          if (this.pounceTimer > 0) {
+            this.tigerVel.x = Math.sin(this.tiger.rotation.y) * speed;
+            this.tigerVel.z = Math.cos(this.tiger.rotation.y) * speed;
+          } else {
+            this.tigerVel.x = THREE.MathUtils.lerp(this.tigerVel.x, 0, dt * 8);
+            this.tigerVel.z = THREE.MathUtils.lerp(this.tigerVel.z, 0, dt * 8);
+          }
+        }
+
+        // Apply vertical gravity & ground clamp
+        this.tigerVel.y -= 20 * dt;
+        this.tiger.position.addScaledVector(this.tigerVel, dt);
+
+        if (this.tiger.position.y <= 0) {
+          this.tiger.position.y = 0;
+          this.tigerVel.y = 0;
+        }
+
+        // Keep tiger inside circular clearing bounds
+        const distFromCenter = Math.hypot(this.tiger.position.x, this.tiger.position.z);
+        const maxRadius = this.arenaRadius - 1.6;
+        if (distFromCenter > maxRadius) {
+          const nx = this.tiger.position.x / distFromCenter;
+          const nz = this.tiger.position.z / distFromCenter;
+          this.tiger.position.x = nx * maxRadius;
+          this.tiger.position.z = nz * maxRadius;
+        }
+
+        // Obstacle collisions (pouncing high enough can leap over low obelisks!)
+        const tigerRadius = 1.05;
+        for (const obs of this.obstacles) {
+          const dx = this.tiger.position.x - obs.x;
+          const dz = this.tiger.position.z - obs.z;
+          const dist = Math.hypot(dx, dz);
+          const minDist = obs.radius + tigerRadius;
+
+          if (dist < minDist) {
+            // If leaping above obelisk cap, pass over safely!
+            if (this.tiger.position.y > obs.height - 0.35) {
+              continue;
+            }
+
+            // Push tiger out smoothly without draining health
+            const pushDist = minDist - dist + 0.05;
+            const nx = dist > 0.001 ? dx / dist : 1;
+            const nz = dist > 0.001 ? dz / dist : 0;
+            this.tiger.position.x += nx * pushDist;
+            this.tiger.position.z += nz * pushDist;
+          }
+        }
+
+        // Medallion collection check
+        for (let i = this.medallions.length - 1; i >= 0; i--) {
+          const med = this.medallions[i];
+          const dx = this.tiger.position.x - med.x;
+          const dz = this.tiger.position.z - med.z;
+          const dy = Math.abs((this.tiger.position.y + 1.0) - med.mesh.position.y);
+          const horizDist = Math.hypot(dx, dz);
+
+          if (horizDist < med.radius + 1.1 && dy < 2.2) {
+            this.scene.remove(med.mesh);
+            this.medallions.splice(i, 1);
+
+            this.score += med.points;
+            if (this.score > this.bestScore) {
+              this.bestScore = this.score;
+              this.saveBestScore(this.bestScore);
+            }
+            this.spirit = Math.min(this.maxSpirit, this.spirit + med.spiritGain);
+
+            if (med.kind === 'ruby') {
+              this.pounceCooldown = 0;
+              this.showToast(`Ruby Fury Gem! +${med.points} pts & instant Pounce ready!`, 1500);
+            } else if (med.kind === 'sapphire') {
+              this.stalkerSlowTimer = 4.5;
+              this.showToast(`Sapphire Orb! +${med.points} pts & rival tiger slowed!`, 1500);
+            } else if (med.kind === 'emerald') {
+              this.showToast(`Emerald Spirit Leaf! +${med.points} pts & +${med.spiritGain} Health!`, 1400);
+            }
+
+            this.updateScoreUI();
+            this.updateSpiritUI();
+
+            this.audio.playCollect();
+            this.spawnBurst(med.x, med.mesh.position.y, med.z, med.burstColor, 14);
+            this.spawnMedallion();
+          }
+        }
+
+        // Animate tiger limbs based on horizontal speed
+        const horizSpeed = Math.hypot(this.tigerVel.x, this.tigerVel.z);
+        const legSwing = Math.sin(this.elapsedTime * (8 + horizSpeed * 0.7)) * Math.min(0.85, horizSpeed * 0.075);
+
+        if (this.tiger.position.y > 0.15) {
+          // Airborne pounce pose
+          this.tigerParts.frontLeftLeg.rotation.x = -0.85;
+          this.tigerParts.frontRightLeg.rotation.x = -0.85;
+          this.tigerParts.backLeftLeg.rotation.x = 0.75;
+          this.tigerParts.backRightLeg.rotation.x = 0.75;
+        } else {
+          this.tigerParts.frontLeftLeg.rotation.x = legSwing;
+          this.tigerParts.frontRightLeg.rotation.x = -legSwing;
+          this.tigerParts.backLeftLeg.rotation.x = -legSwing;
+          this.tigerParts.backRightLeg.rotation.x = legSwing;
+        }
+
+        this.tigerParts.tail.rotation.z = Math.sin(this.elapsedTime * 5) * 0.35;
+        this.tigerParts.head.rotation.x = Math.sin(this.elapsedTime * 6) * 0.06;
+
+        // Rival tiger AI actively pursuing the player
+        this.updateStalkerTiger(dt);
+
+        this.updateCamera(dt);
+      }
+
+      updateStalkerTiger(dt) {
+        if (!this.tiger) return;
+
+        for (let i = this.stalkers.length - 1; i >= 0; i--) {
+          const stalkerObj = this.stalkers[i];
+          const stalkerMesh = stalkerObj.mesh;
+          const stalkerParts = stalkerObj.parts;
+          const stalkerVel = stalkerObj.vel;
+
+          if (stalkerObj.hitFlashTimer > 0) {
+            stalkerObj.hitFlashTimer = Math.max(0, stalkerObj.hitFlashTimer - dt);
+          }
+
+          const toPlayerX = this.tiger.position.x - stalkerMesh.position.x;
+          const toPlayerZ = this.tiger.position.z - stalkerMesh.position.z;
+          const distToPlayer = Math.hypot(toPlayerX, toPlayerZ);
+
+          // Chase speed scales slightly with level & rival count while staying dodgeable
+          const baseChaseSpeed = Math.min(11.6, 7.2 + (this.level - 1) * 0.55 + i * 0.25);
+          const chaseSpeed = this.stalkerSlowTimer > 0 ? baseChaseSpeed * 0.52 : baseChaseSpeed;
+
+          if (distToPlayer > 0.05) {
+            let dirX = toPlayerX / distToPlayer;
+            let dirZ = toPlayerZ / distToPlayer;
+
+            // Gentle obstacle avoidance steering so rival tigers weave around obstacles
+            for (const obs of this.obstacles) {
+              const awayX = stalkerMesh.position.x - obs.x;
+              const awayZ = stalkerMesh.position.z - obs.z;
+              const obsDist = Math.hypot(awayX, awayZ);
+              const avoidRadius = obs.radius + 2.4;
+              if (obsDist < avoidRadius && obsDist > 0.001) {
+                const weight = (avoidRadius - obsDist) / avoidRadius;
+                dirX += (awayX / obsDist) * weight * 1.4;
+                dirZ += (awayZ / obsDist) * weight * 1.4;
+              }
+            }
+
+            // Slight separation between rival tigers so they fan out
+            for (let j = 0; j < this.stalkers.length; j++) {
+              if (i === j) continue;
+              const other = this.stalkers[j].mesh;
+              const sepX = stalkerMesh.position.x - other.position.x;
+              const sepZ = stalkerMesh.position.z - other.position.z;
+              const sepDist = Math.hypot(sepX, sepZ);
+              if (sepDist < 4.2 && sepDist > 0.001) {
+                const rep = (4.2 - sepDist) / 4.2;
+                dirX += (sepX / sepDist) * rep * 1.1;
+                dirZ += (sepZ / sepDist) * rep * 1.1;
+              }
+            }
+
+            const norm = Math.hypot(dirX, dirZ) || 1;
+            dirX /= norm;
+            dirZ /= norm;
+
+            stalkerVel.x = THREE.MathUtils.lerp(stalkerVel.x, dirX * chaseSpeed, dt * 6.5);
+            stalkerVel.z = THREE.MathUtils.lerp(stalkerVel.z, dirZ * chaseSpeed, dt * 6.5);
+
+            const targetYaw = Math.atan2(dirX, dirZ);
+            let diff = targetYaw - stalkerMesh.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            stalkerMesh.rotation.y += diff * Math.min(1, dt * 10);
+          }
+
+          stalkerMesh.position.x += stalkerVel.x * dt;
+          stalkerMesh.position.z += stalkerVel.z * dt;
+
+          // Keep rival tiger inside clearing
+          const stalkerDist = Math.hypot(stalkerMesh.position.x, stalkerMesh.position.z);
+          const maxRadius = this.arenaRadius - 1.6;
+          if (stalkerDist > maxRadius) {
+            stalkerMesh.position.x = (stalkerMesh.position.x / stalkerDist) * maxRadius;
+            stalkerMesh.position.z = (stalkerMesh.position.z / stalkerDist) * maxRadius;
+          }
+
+          // Animate rival tiger legs & tail
+          const stalkerSpeed = Math.hypot(stalkerVel.x, stalkerVel.z);
+          const swing = Math.sin(this.elapsedTime * (9 + stalkerSpeed * 0.8) + stalkerObj.phaseOffset) * Math.min(0.9, stalkerSpeed * 0.08);
+          stalkerParts.frontLeftLeg.rotation.x = swing;
+          stalkerParts.frontRightLeg.rotation.x = -swing;
+          stalkerParts.backLeftLeg.rotation.x = -swing;
+          stalkerParts.backRightLeg.rotation.x = swing;
+          stalkerParts.tail.rotation.z = Math.cos(this.elapsedTime * 6 + stalkerObj.phaseOffset) * 0.4;
+
+          // Combat check: Pouncing or fighting into a rival tiger attacks it!
+          if (distToPlayer < 2.65 && (this.pounceTimer > 0 || this.tiger.position.y > 0.65)) {
+            if (stalkerObj.hitFlashTimer <= 0) {
+              stalkerObj.hp -= 1;
+              stalkerObj.hitFlashTimer = 0.14;
+              this.audio.playPounce();
+              this.spawnBurst(stalkerMesh.position.x, 1.3, stalkerMesh.position.z, 0xfbbf24, 14);
+
+              const knockX = distToPlayer > 0.01 ? -toPlayerX / distToPlayer : 1;
+              const knockZ = distToPlayer > 0.01 ? -toPlayerZ / distToPlayer : 0;
+              stalkerVel.x = knockX * 7.5;
+              stalkerVel.z = knockZ * 7.5;
+
+              if (stalkerObj.hp <= 0) {
+                this.scene.remove(stalkerMesh);
+                this.stalkers.splice(i, 1);
+                this.score += 5 * this.level;
+                if (this.score > this.bestScore) {
+                  this.bestScore = this.score;
+                  this.saveBestScore(this.bestScore);
+                }
+                this.updateScoreUI();
+                this.updateLevelUI();
+                this.spawnBurst(stalkerMesh.position.x, 1.4, stalkerMesh.position.z, 0xff3b30, 22);
+
+                if (this.stalkers.length === 0) {
+                  this.advanceToNextLevel();
+                  return;
+                } else {
+                  this.showToast(`Rival tiger defeated! ${this.stalkers.length} left in Level ${this.level}.`, 1600);
+                }
+              } else {
+                this.showToast(`Hit! Rival HP: ${stalkerObj.hp}/${stalkerObj.maxHp} — Keep pressing Fight!`, 950);
+              }
+            }
+            continue;
+          }
+
+          // Catch detection: enemy tiger bites player when reaching them while player isn't attacking
+          if (distToPlayer < 1.85 && this.tiger.position.y < 1.35) {
+            if (this.invulnTimer <= 0) {
+              this.invulnTimer = 1.0;
+              this.spirit = Math.max(0, this.spirit - 25);
+              this.updateSpiritUI();
+              this.audio.playBump();
+              this.spawnBurst(this.tiger.position.x, 1.1, this.tiger.position.z, 0xff3b30, 14);
+
+              const pushX = distToPlayer > 0.01 ? toPlayerX / distToPlayer : 1;
+              const pushZ = distToPlayer > 0.01 ? toPlayerZ / distToPlayer : 0;
+              this.tigerVel.x += pushX * 9;
+              this.tigerVel.z += pushZ * 9;
+
+              if (this.spirit <= 0) {
+                this.triggerGameOver(
+                  'BITTEN BY A RIVAL TIGER',
+                  'Enemy shadow-tigers bit your health down to zero! Fight or pounce to defeat them.'
+                );
+                return;
+              } else {
+                this.showToast('Enemy tiger bit you! (-25 Health)', 1600);
+              }
+            }
+          }
+        }
+      }
+
+      updateCamera(dt) {
+        if (!this.camera || !this.tiger) return;
+
+        const targetX = this.tiger.position.x;
+        const targetY = this.tiger.position.y + 2.1;
+        const targetZ = this.tiger.position.z;
+
+        const horizDist = Math.cos(this.cameraPitch) * this.cameraDistance;
+        const vertDist = Math.sin(this.cameraPitch) * this.cameraDistance;
+
+        const desiredX = targetX + Math.sin(this.cameraYaw) * horizDist;
+        const desiredY = targetY + vertDist;
+        const desiredZ = targetZ + Math.cos(this.cameraYaw) * horizDist;
+
+        this.camera.position.x = THREE.MathUtils.lerp(this.camera.position.x, desiredX, Math.min(1, dt * 8));
+        this.camera.position.y = THREE.MathUtils.lerp(this.camera.position.y, desiredY, Math.min(1, dt * 8));
+        this.camera.position.z = THREE.MathUtils.lerp(this.camera.position.z, desiredZ, Math.min(1, dt * 8));
+
+        this.camera.lookAt(targetX, targetY, targetZ);
+      }
+
+      bindEvents() {
+        // Resize handler
+        window.addEventListener('resize', () => this.handleResize());
+
+        // Keyboard controls
+        window.addEventListener('keydown', (e) => {
+          const code = e.code;
+          if (code === 'ArrowUp' || code === 'KeyW') {
+            this.keys.up = true;
+            e.preventDefault();
+          } else if (code === 'ArrowDown' || code === 'KeyS') {
+            this.keys.down = true;
+            e.preventDefault();
+          } else if (code === 'ArrowLeft' || code === 'KeyA') {
+            this.keys.left = true;
+            e.preventDefault();
+          } else if (code === 'ArrowRight' || code === 'KeyD') {
+            this.keys.right = true;
+            e.preventDefault();
+          } else if (code === 'Space') {
+            e.preventDefault();
+            if (this.state === 'PLAYING') {
+              this.triggerPounce();
+            }
+          } else if (code === 'KeyF') {
+            e.preventDefault();
+            if (this.state === 'PLAYING') {
+              this.triggerFight();
+            }
+          } else if (code === 'Escape' || code === 'KeyP') {
+            if (this.state === 'PLAYING' || this.state === 'PAUSED') {
+              this.togglePause();
+            }
+          }
+        });
+
+        window.addEventListener('keyup', (e) => {
+          const code = e.code;
+          if (code === 'ArrowUp' || code === 'KeyW') this.keys.up = false;
+          if (code === 'ArrowDown' || code === 'KeyS') this.keys.down = false;
+          if (code === 'ArrowLeft' || code === 'KeyA') this.keys.left = false;
+          if (code === 'ArrowRight' || code === 'KeyD') this.keys.right = false;
+        });
+
+        // Touch / Click D-pad bindings
+        const bindPad = (elId, keyName) => {
+          const el = document.getElementById(elId);
+          if (!el) return;
+          const setActive = (isDown) => {
+            this.keys[keyName] = isDown;
+            el.classList.toggle('active', isDown);
+          };
+          el.addEventListener('mousedown', (e) => { e.stopPropagation(); setActive(true); });
+          window.addEventListener('mouseup', () => setActive(false));
+          el.addEventListener('touchstart', (e) => { e.preventDefault(); e.stopPropagation(); setActive(true); }, { passive: false });
+          el.addEventListener('touchend', (e) => { e.preventDefault(); setActive(false); }, { passive: false });
+          el.addEventListener('touchcancel', () => setActive(false));
+        };
+
+        bindPad('pad-up', 'up');
+        bindPad('pad-down', 'down');
+        bindPad('pad-left', 'left');
+        bindPad('pad-right', 'right');
+
+        // Circular joystick with movable inner dot
+        const joyCircle = document.getElementById('joystick-circle');
+        const joyDot = document.getElementById('joystick-dot');
+        if (joyCircle && joyDot) {
+          const maxRadius = 52; // Keeps 56px dot comfortably inside 164px circle
+
+          const updateDotFromClientPos = (clientX, clientY) => {
+            const rect = joyCircle.getBoundingClientRect();
+            const centerX = rect.left + rect.width / 2;
+            const centerY = rect.top + rect.height / 2;
+
+            let dx = clientX - centerX;
+            let dy = clientY - centerY;
+            const dist = Math.hypot(dx, dy);
+
+            if (dist > maxRadius) {
+              dx = (dx / dist) * maxRadius;
+              dy = (dy / dist) * maxRadius;
+            }
+
+            joyDot.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+            this.joystickVec.x = dx / maxRadius;
+            this.joystickVec.y = dy / maxRadius;
+          };
+
+          let joystickTouchId = null;
+
+          const resetJoystick = () => {
+            if (!this.joystickActive) return;
+            this.joystickActive = false;
+            joystickTouchId = null;
+            joyCircle.classList.remove('dragging');
+            joyDot.style.transform = 'translate(0px, 0px)';
+            this.joystickVec.x = 0;
+            this.joystickVec.y = 0;
+          };
+
+          const findTouchById = (touchList, id) => {
+            if (id === null || !touchList) return null;
+            for (let i = 0; i < touchList.length; i++) {
+              if (touchList[i].identifier === id) return touchList[i];
+            }
+            return null;
+          };
+
+          joyCircle.addEventListener('mousedown', (e) => {
+            e.stopPropagation();
+            this.joystickActive = true;
+            this.isDraggingCamera = false;
+            joyCircle.classList.add('dragging');
+            updateDotFromClientPos(e.clientX, e.clientY);
+          });
+
+          window.addEventListener('mousemove', (e) => {
+            if (!this.joystickActive) return;
+            updateDotFromClientPos(e.clientX, e.clientY);
+          });
+
+          window.addEventListener('mouseup', () => {
+            resetJoystick();
+          });
+
+          joyCircle.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const touch = (e.changedTouches && e.changedTouches[0]) || (e.touches && e.touches[0]);
+            if (touch) {
+              this.joystickActive = true;
+              joystickTouchId = touch.identifier;
+              this.isDraggingCamera = false;
+              joyCircle.classList.add('dragging');
+              updateDotFromClientPos(touch.clientX, touch.clientY);
+            }
+          }, { passive: false });
+
+          window.addEventListener('touchmove', (e) => {
+            if (!this.joystickActive || e.touches.length === 0) return;
+            const touch = findTouchById(e.touches, joystickTouchId) || e.touches[0];
+            if (!touch) return;
+            e.preventDefault();
+            updateDotFromClientPos(touch.clientX, touch.clientY);
+          }, { passive: false });
+
+          window.addEventListener('touchend', (e) => {
+            if (!this.joystickActive) return;
+            if (e.touches.length === 0 || findTouchById(e.changedTouches, joystickTouchId)) {
+              resetJoystick();
+            }
+          });
+
+          window.addEventListener('touchcancel', (e) => {
+            if (!this.joystickActive) return;
+            if (e.touches.length === 0 || findTouchById(e.changedTouches, joystickTouchId)) {
+              resetJoystick();
+            }
+          });
+        }
+
+        // Camera orbit via mouse drag & touch drag on canvas container
+        const dragTarget = this.container;
+
+        dragTarget.addEventListener('mousedown', (e) => {
+          this.isDraggingCamera = true;
+          this.lastPointerX = e.clientX;
+          this.lastPointerY = e.clientY;
+        });
+
+        window.addEventListener('mousemove', (e) => {
+          if (!this.isDraggingCamera) return;
+          const dx = e.clientX - this.lastPointerX;
+          const dy = e.clientY - this.lastPointerY;
+          this.lastPointerX = e.clientX;
+          this.lastPointerY = e.clientY;
+
+          this.cameraYaw -= dx * 0.008;
+          this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * 0.006, 0.2, 1.15);
+        });
+
+        window.addEventListener('mouseup', () => {
+          this.isDraggingCamera = false;
+        });
+
+        dragTarget.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 1) {
+            this.isDraggingCamera = true;
+            this.lastPointerX = e.touches[0].clientX;
+            this.lastPointerY = e.touches[0].clientY;
+          }
+        }, { passive: true });
+
+        dragTarget.addEventListener('touchmove', (e) => {
+          if (!this.isDraggingCamera || e.touches.length !== 1) return;
+          const dx = e.touches[0].clientX - this.lastPointerX;
+          const dy = e.touches[0].clientY - this.lastPointerY;
+          this.lastPointerX = e.touches[0].clientX;
+          this.lastPointerY = e.touches[0].clientY;
+
+          this.cameraYaw -= dx * 0.009;
+          this.cameraPitch = THREE.MathUtils.clamp(this.cameraPitch + dy * 0.007, 0.2, 1.15);
+        }, { passive: true });
+
+        dragTarget.addEventListener('touchend', () => {
+          this.isDraggingCamera = false;
+        });
+
+        // UI buttons
+        document.getElementById('btn-start').addEventListener('click', () => this.startGame());
+        document.getElementById('btn-resume').addEventListener('click', () => this.togglePause());
+        document.getElementById('btn-pause').addEventListener('click', () => this.togglePause());
+        document.getElementById('btn-restart-top').addEventListener('click', () => this.startGame());
+        document.getElementById('btn-restart-pause').addEventListener('click', () => this.startGame());
+        document.getElementById('btn-play-again').addEventListener('click', () => this.startGame());
+        document.getElementById('btn-pounce').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.triggerPounce();
+        });
+        document.getElementById('btn-fight').addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.triggerFight();
+        });
+
+        document.getElementById('btn-sound').addEventListener('click', () => {
+          const isOn = this.audio.toggle();
+          this.ui.soundIcon.textContent = isOn ? '🔊' : '🔇';
+          this.ui.soundLabel.textContent = isOn ? 'Sound On' : 'Muted';
+          this.showToast(isOn ? 'Jungle sound enabled' : 'Sound muted', 1400);
+        });
+      }
+
+      runSelfTest() {
+        const setBadge = (passed, summary) => {
+          if (!this.ui.testBadge) return;
+          this.ui.testBadge.classList.remove('hidden');
+          this.ui.testBadge.textContent = summary;
+          this.ui.testBadge.className = passed
+            ? 'glass-panel rounded-full px-3.5 py-1 text-[11px] sm:text-xs font-semibold text-emerald-300 border border-emerald-400/45'
+            : 'glass-panel rounded-full px-3.5 py-1 text-[11px] sm:text-xs font-semibold text-rose-300 border border-rose-400/45';
+        };
+
+        try {
+          const startBtn = document.getElementById('btn-start');
+          const fightBtn = document.getElementById('btn-fight');
+          const pounceBtn = document.getElementById('btn-pounce');
+          const resetBtn = document.getElementById('btn-restart-top');
+          const overlay = this.ui.startOverlay;
+
+          if (!startBtn || !fightBtn || !pounceBtn || !resetBtn || !overlay) {
+            setBadge(false, 'Self-Test FAIL: Missing UI button');
+            return false;
+          }
+
+          // 1. Test clicking "Enter the Jungle"
+          startBtn.click();
+          const enteredJungle =
+            this.state === 'PLAYING' &&
+            overlay.classList.contains('hidden') &&
+            Boolean(this.tiger) &&
+            this.stalkers.length >= 1;
+
+          // 2. Test movement input & simulation frame
+          this.keys.right = true;
+          this.update(0.05);
+          const movedTiger = Math.hypot(this.tiger.position.x, this.tiger.position.z) > 0.01;
+          this.keys.right = false;
+
+          // 3. Test Pounce & Fight against the nearest rival shadow-tiger
+          pounceBtn.click();
+          const pounced = this.pounceTimer > 0 && this.tigerVel.y > 0;
+
+          const targetRival = this.stalkers[0];
+          const hpBeforeFight = targetRival.hp;
+          targetRival.mesh.position.set(this.tiger.position.x + 1.8, 0, this.tiger.position.z);
+          this.pounceCooldown = 0;
+          fightBtn.click();
+          this.updateStalkerTiger(0.016);
+          const fightHitRival = targetRival.hp < hpBeforeFight;
+
+          // 4. Test Reset button restores fresh Level 1 state
+          resetBtn.click();
+          const resetClean =
+            this.state === 'PLAYING' &&
+            this.level === 1 &&
+            this.spirit === this.maxSpirit &&
+            this.stalkers.length === 1;
+
+          // Restore start screen so you can click "Enter the Jungle" manually
+          this.state = 'START';
+          this.populateWorld();
+          overlay.classList.remove('hidden');
+
+          const passed = enteredJungle && movedTiger && pounced && fightHitRival && resetClean;
+          const summary = passed
+            ? 'Self-Test PASS: Start, Move, Pounce, Fight & Reset verified'
+            : 'Self-Test FAIL: Check console for details';
+          console.info(`[SelfTest] ${summary}`);
+          setBadge(passed, summary);
+          return passed;
+        } catch (err) {
+          console.error('[SelfTest] Error during test:', err);
+          setBadge(false, 'Self-Test FAIL: Runtime error');
+          return false;
+        }
+      }
+
+      handleResize() {
+        if (!this.renderer || !this.camera || !this.container) return;
+        const width = this.container.clientWidth || window.innerWidth;
+        const height = this.container.clientHeight || window.innerHeight;
+        this.camera.aspect = width / height;
+        this.camera.updateProjectionMatrix();
+        this.renderer.setSize(width, height);
+      }
+
+      renderFrame() {
+        if (!this.renderer || !this.scene || !this.camera) return;
+        const dt = Math.min(this.clock.getDelta(), 0.05);
+        this.update(dt);
+        this.renderer.render(this.scene, this.camera);
+      }
+    }
+
+    // Boot game after window load
+    let tigerGameInstance = null;
+
+    function animateLoop() {
+      requestAnimationFrame(animateLoop);
+      if (tigerGameInstance) {
+        tigerGameInstance.renderFrame();
+      }
+    }
+
+    window.onload = function () {
+      tigerGameInstance = new TigerJungleGame();
+      window.tigerGameInstance = tigerGameInstance;
+      tigerGameInstance.runSelfTest();
+      animateLoop();
+    };
+  </script>
+</body>
+</html>
