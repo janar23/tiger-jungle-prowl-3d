@@ -1,39 +1,39 @@
 # Handoff — Tiger Jungle Prowl 3D
 
 ## Overview
-- **Project:** Single-file Three.js 3D jungle action game (`index.html`) using Tailwind CSS (CDN), Three.js r128 (CDN), procedural canvas fur textures, and synthesized Web Audio API sound effects (no external audio assets).
-- **Gameplay:** Explore a circular jungle clearing with 24 varied obstacles (stone obelisks, mossy boulders, bramble thickets, spirit rune totems) and 18 collectibles (Golden Sun Medallions, Emerald Spirit Leaves, Ruby Fury Gems, Sapphire Chill Orbs). Defeat rival shadow-tigers via Pounce/Fight strikes to advance levels while keeping Health (250 max) above zero.
+- **Project:** Single-file Three.js 3D jungle action game (`index.html`) using Tailwind CSS (CDN), Three.js r128 (CDN), procedural canvas fur textures, shared GPU geometries/materials for smooth tablet rendering, and synthesized Web Audio API sound effects (no external audio assets).
+- **Gameplay:** Progress across **10 distinct themed jungle arenas** with regenerating obstacle layouts, lighting palettes, and collectibles. Starts 1-on-1 in Levels 1–4, introduces packs in Level 5 (2), Level 6 (4), Level 7 (8), Level 8 (10), Level 9 (10 with twin bosses), and culminates in Level 10 (12 tigers including the 2-phase Ancient Apex Boss).
+
+## 10-Level Roster & Mechanics
+| Level | Arena Name | Rivals | Special Mechanics |
+| --- | --- | --- | --- |
+| 1 | Emerald Clearing | 1 Rival (4 HP) | Classic emerald clearing |
+| 2 | Sunlit Ruins | 1 Faster Rival (5 HP) | Sunlit stone pillars & mossy boulders |
+| 3 | Crimson Boss Clearing | 1 Giant Boss (8 HP) | Boss #1, 1.55x scale, mane crest, aura ring, telegraphed lunge, Boss HUD bar |
+| 4 | Misty Canopy | 1 Agile Elite (6 HP) | Fast weaving elite tiger, dense bramble & totems |
+| 5 | Twilight Pack Grounds | 2 Rivals (4 HP each) | Multi-tiger pack combat begins |
+| 6 | Blood Moon Arena | 1 Giant Boss (9 HP) + 3 Pack (4 HP) = 4 | Boss #2 + pack colosseum ring |
+| 7 | Bioluminescent Pack Hunt | 8 Pack (3 HP each) | Balanced pack speed, cleave & pounce focus |
+| 8 | Ancient Temple Gauntlet | 10 Pack (3 HP each) | Denser temple ruins + higher healing leaf spawn bias |
+| 9 | Storm Peak Complex | 2 Giant Bosses (9 HP) + 8 Pack (3 HP) = 10 | Boss #3, multi-ring temple labyrinth, 6 telegraphed pulsing lightning hazards, Golden Shield & Super-Strike power-ups |
+| 10 | Apex Jungle Sanctum | 1 Ancient Apex Boss (14 HP) + 2 Elite Guards (6 HP) + 9 Pack (3 HP) = 12 | Grand Finale, 1.85x armored Apex Boss with Phase 2 Rage (<50% HP) & jumpable shockwave rings, 8 moving/pulsing rune hazards, Shield / Super-Strike / Speed power-ups, Victory Celebration + fireworks |
+
+## Combat, Feedback & Performance Improvements
+- **Floating 3D Enemy HP Bars & Top Boss Health Bar:** Every enemy tiger displays a billboarded 3D HP bar above its head; boss levels also display a top HUD Boss Health Bar tracking active Giant/Apex Boss HP and Phase 2 Rage status.
+- **Visual Hit Feedback & Fair Multi-Tiger Combat:** Shared hit-flash material on enemy hits, expanding 3D cleave/slam rings on Fight (`F`) and Pounce (`Space`) for multi-target knockback, generous invulnerability frames (`1.0s` on hit, `1.6s` on level spawn), and `+100 HP` or full heal on level advance.
+- **Shared Asset Caching:** Geometries, procedural fur textures, and base materials are created once in `initSharedAssets()` and reused across pack tigers, obstacles, medallions, and particles to avoid WebGL memory leaks and keep 8–12 tiger levels smooth on tablets.
+- **Responsive Desktop & Tablet Layout:** Top HUD displays `Level X / 10`, `Rivals Left`, Health bar, Medallions, and Best score with clean wrapping; bottom controls preserve the `164×164` circular analog joystick (`flex-shrink: 0`) with multi-touch identifier tracking and >=44px touch targets.
 
 ## How to Run & Test Locally
-1. From this project directory, start a local HTTP server:
+1. From the repository root, start a local HTTP server:
    ```bash
    python3 -m http.server 8000 --bind 127.0.0.1
    ```
 2. Open `http://127.0.0.1:8000/index.html` in a modern browser (desktop or tablet).
 3. **Syntax check:** Extract the inline `<script>` block and run `node --check` (expects exit code 0).
-4. **Built-in self-test:** Runs automatically on page load and can also be invoked in DevTools via `tigerGameInstance.runSelfTest()`. Expected result: `true` and badge text `Self-Test PASS: Start, Move, Pounce, Fight & Reset verified`.
+4. **Built-in self-test:** Runs automatically on page load and can be invoked in DevTools via `tigerGameInstance.runSelfTest()`. Expected result: `true` and PASS badge verifying all 10 levels, boss spawns, hazards, power-ups, fresh layout regeneration, combat, Victory celebration, and reset.
 
-## Fixes Applied from Email HTML
-1. **Unwrapped Gmail line breaks & formatting cleanup:** Verified clean URLs (`tailwindcss`, `three.min.js`, Google Fonts), CSS rules, HTML attributes, and JS expressions; fixed 1-space indentation artifacts on the `btn-restart-top` and `btn-restart-pause` listeners and removed a duplicated combat comment in `updateStalkerTiger()`.
-2. **Fixed truncated/duplicated cooldowns block in `TigerJungleGame.update()`:** Removed the truncated legacy `// Cooldowns & spirit drain` / `if (this.spirit <= 0) { this.triggerGameOver(` syntax-breaking fragment and kept the single clean `// Cooldowns` block matching the Health-based combat design (no passive time drain).
-3. **Fixed truncated/duplicated obstacle collision block in `TigerJungleGame.update()`:** Removed the unclosed legacy `if (this.invulnTimer <= 0) { ...` damage block and duplicate `pushDist`/`nx`/`nz` `const` declarations left above `// Push tiger out smoothly without draining health`.
-4. **Responsive layout & touch-control improvements:**
-   - Grouped top HUD, `#status-toast`, and `#self-test-badge` inside a top flex wrapper so status banners no longer float over the center 3D tiger.
-   - Added `flex-shrink: 0` to `.joystick-circle`, `flex-wrap` on the top HUD stat row, and `hidden lg:block` on the desktop keyboard hint so the joystick remains a true 164×164 circle without squishing on tablet portrait viewports (`768x1024`).
-   - Added touch-identifier tracking (`joystickTouchId`) and non-passive `touchmove` handling on the joystick for reliable multi-touch steering while tapping Pounce/Fight on tablets.
-   - Added `KeyF` desktop shortcut for Fight and exposed `window.tigerGameInstance` for inspection/testing.
-
-## Verification Summary
-- `node --check` on extracted `<script>`: **0 errors**.
-- Real browser testing (desktop `1280x800` and tablet portrait `768x1024`):
-  - Zero console errors and zero uncaught page errors (only Tailwind CDN's standard dev warning).
-  - Three.js WebGL scene, articulated striped tiger, rival shadow-tiger, obstacles, fireflies, and collectibles render properly.
-  - `tigerGameInstance.runSelfTest()` returns `true` (`Self-Test PASS: Start, Move, Pounce, Fight & Reset verified`).
-  - Verified Start screen -> Enter the Jungle -> keyboard & mouse/touch joystick movement -> Pounce & Fight combat + Level 2 progression -> Pause/Resume -> Restart -> Game Over (`BITTEN BY A RIVAL TIGER`) -> Prowl Again.
-
-## Current Status & Next Steps
-- **Status:** Published on GitHub (`main` branch) with GitHub Pages enabled from `main` (`/`).
-  - **Repository:** [https://github.com/janar23/tiger-jungle-prowl-3d](https://github.com/janar23/tiger-jungle-prowl-3d)
-  - **Live Game (GitHub Pages):** [https://janar23.github.io/tiger-jungle-prowl-3d/](https://janar23.github.io/tiger-jungle-prowl-3d/)
-- **Next Steps:**
-  - Optional future polish: bundle Tailwind CSS locally (to remove the CDN dev warning), add an on-screen visual hit flash or HP bar above rival shadow-tigers, and align the start modal copy with the Health + Fight mechanics.
+## Current Status
+- **Branch:** `main`
+- **Repository:** [https://github.com/janar23/tiger-jungle-prowl-3d](https://github.com/janar23/tiger-jungle-prowl-3d)
+- **Live Game (GitHub Pages):** [https://janar23.github.io/tiger-jungle-prowl-3d/](https://janar23.github.io/tiger-jungle-prowl-3d/)
